@@ -57,6 +57,83 @@ jobs:
           path: ${{ env.PACKAGE }}.tar.gz
           if-no-files-found: error
 
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: gc-audiator
+      - uses: actions/checkout@v7
+        with:
+          repository: PrimeDecomp/gc-dspassembler
+          path: gc-dspassembler
+      - name: Install LLVM
+        run: brew install llvm ninja
+      # Apple's ar does not know ELF files.
+      - name: Configure
+        run: |
+          llvm=$(brew --prefix llvm)
+          cmake -S gc-audiator -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH=$llvm -DCMAKE_AR=$llvm/bin/llvm-ar -DCMAKE_RANLIB=$llvm/bin/llvm-ranlib
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 3
+      - name: Compare random programs
+        run: python3 gc-audiator/tests/fuzz.py build 50 $GITHUB_RUN_NUMBER
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      # The newest with libraries for x86-64.
+      LLVM_PACKAGE: clang+llvm-23.1.7-x86_64-pc-windows-msvc
+      LLVM_TAG: llvmorg-23.1.7
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: gc-audiator
+      - uses: actions/checkout@v7
+        with:
+          repository: PrimeDecomp/gc-dspassembler
+          path: gc-dspassembler
+      - name: Install LLVM
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $LLVM_TAG -R llvm/llvm-project -p "$LLVM_PACKAGE.tar.zst" -O llvm.tar.zst
+          cmake -E tar xf llvm.tar.zst
+          mv "$LLVM_PACKAGE" llvm
+          # It names a library of the Visual Studio that it was built with.
+          vs=$("$(cygpath -u 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe')" -latest -property installationPath)
+          sed -i "s|[^;\"]*/DIA SDK/|$(cygpath -m "$vs")/DIA SDK/|g" llvm/lib/cmake/llvm/LLVMExports.cmake
+          echo "VS=$vs" >> $GITHUB_ENV
+      - name: Set up Visual Studio
+        shell: cmd
+        run: |
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          echo INCLUDE=%INCLUDE%>> "%GITHUB_ENV%"
+          echo LIB=%LIB%>> "%GITHUB_ENV%"
+          echo %WindowsSdkVerBinPath%x64>> "%GITHUB_PATH%"
+      # With the static C++ library, which the package uses.
+      - name: Configure
+        run: |
+          cmake -S gc-audiator -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$PWD/llvm/bin/clang-cl.exe" -DCMAKE_CXX_COMPILER="$PWD/llvm/bin/clang-cl.exe" \
+            -DCMAKE_PREFIX_PATH="$PWD/llvm" -DGC_AUDIATOR_STATIC_LLVM=ON \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
+
   # The package has to work on a system without LLVM.
   package:
     name: Package
