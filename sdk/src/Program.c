@@ -2,8 +2,8 @@
 
 #include "Dsp/Program.h"
 
-#include "Dsp/Operations.h"
 #include "Dsp/Mail.h"
+#include "Dsp/Operations.h"
 #include "Dsp/Registers.h"
 #include "Dsp/Rom.h"
 

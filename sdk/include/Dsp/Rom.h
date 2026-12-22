@@ -26,10 +26,10 @@ void DspRomLoadData(void) __attribute__((dsp_loader(0x80bc)));
 /* From data memory at $AX1.H to main memory at $AX0, with $AX1.L bytes. */
 void DspRomStoreData(void) __attribute__((dsp_rom(0x808b)));
 
-/* These mix 32 samples at $AR0 into 32-bit sums, and are what games' mixers spend their time in. $AR1
- * has the volume and how much it changes with every sample, $AR2 the sums. The last sample, with its
- * volume, is in $AX0.L afterwards. Two does the same again for a second channel: samples at $IX0,
- * sums at $IX1, volume after the first one, and the last sample in $AX1.H. */
+/* These mix 32 samples at $AR0 into 32-bit sums, and are what games' mixers spend their time in.
+ * $AR1 has the volume and how much it changes with every sample, $AR2 the sums. The last sample,
+ * with its volume, is in $AX0.L afterwards. Two does the same again for a second channel: samples
+ * at $IX0, sums at $IX1, volume after the first one, and the last sample in $AX1.H. */
 
 /* With a constant volume. $AR3 is where the new sums go: usually $AR2. */
 void DspRomMix(void) __attribute__((dsp_rom(0x81f9)));

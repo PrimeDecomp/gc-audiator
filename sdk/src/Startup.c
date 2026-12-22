@@ -2,8 +2,8 @@
  *
  * Runs before main. Programs with their own entry function do not get this. */
 
-#include "Dsp/Operations.h"
 #include "Dsp/Names.h"
+#include "Dsp/Operations.h"
 #include "Dsp/Registers.h"
 
 #include <stdint.h>
