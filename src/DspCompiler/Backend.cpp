@@ -15,6 +15,7 @@
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/IntrinsicInst.h>
 #include <llvm/IR/Operator.h>
+#include <llvm/Support/Path.h>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Transforms/Utils/IntegerDivision.h>
 #include <llvm/Transforms/Utils/Local.h>
@@ -1832,6 +1833,15 @@ void CCodeGenerator::EmitTable(const llvm::GlobalVariable& table) {
 
 // Functions and tables as they are in the source, then those from headers, and last the shared
 // divisions.
+/// The same file can have several spellings, such as "source.c" and "../directory/source.c".
+static std::string FullPath(const llvm::DIScope& scope) {
+  llvm::SmallString< 256 > path = scope.getFilename();
+  llvm::sys::path::make_absolute(scope.getDirectory(), path);
+  llvm::sys::path::native(path);
+  llvm::sys::path::remove_dots(path, true);
+  return path.str().str();
+}
+
 std::vector< const llvm::GlobalObject* > CCodeGenerator::OrderCode() {
   std::vector< const llvm::GlobalObject* > code;
   for (const llvm::Function& function : mModule) {
@@ -1852,7 +1862,7 @@ std::vector< const llvm::GlobalObject* > CCodeGenerator::OrderCode() {
     }
 
     const llvm::DISubprogram* program = llvm::cast< llvm::Function >(object)->getSubprogram();
-    const bool isMainFile = program && program->getFilename() == program->getUnit()->getFilename();
+    const bool isMainFile = program && FullPath(*program) == FullPath(*program->getUnit());
     return std::tuple(!program, !isMainFile, program ? program->getLine() : 0);
   });
 

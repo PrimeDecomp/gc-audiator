@@ -71,11 +71,15 @@ target_compile_definitions(gc-audiator PRIVATE GC_AUDIATOR_VERSION="${PROJECT_VE
   GC_AUDIATOR_SDK="${CMAKE_CURRENT_SOURCE_DIR}/sdk/include")
 target_link_libraries(gc-audiator PRIVATE DspCompiler)
 
+# Like LLVM, whose classes the sources derive from.
+set(rtti_option "")
+if(NOT LLVM_ENABLE_RTTI)
+  set(rtti_option $<IF:$<BOOL:${MSVC}>,/GR-,-fno-rtti>)
+endif()
 foreach(target DspCompiler gc-audiator)
-  target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter)
-  if(NOT LLVM_ENABLE_RTTI)
-    target_compile_options(${target} PRIVATE -fno-rtti)
-  endif()
+  # clang-cl's -Wall is every warning that exists; /W4 is -Wall -Wextra.
+  target_compile_options(${target} PRIVATE $<IF:$<BOOL:${MSVC}>,/W4,-Wall;-Wextra>
+    -Wno-unused-parameter ${rtti_option})
 endforeach()
 
 install(TARGETS gc-audiator)
@@ -179,9 +183,7 @@ if(EXISTS ${GC_DSPASSEMBLER_DIR}/extern/dolphin-dsp/CMakeLists.txt)
   add_executable(gc-dsptrace src/Tracer/Main.cpp ${GC_DSPASSEMBLER_DIR}/tests/CDspMachine.cpp)
   target_include_directories(gc-dsptrace PRIVATE ${GC_DSPASSEMBLER_DIR}/tests)
   target_link_libraries(gc-dsptrace PRIVATE DspCompiler DspAssembler DolphinDsp)
-  if(NOT LLVM_ENABLE_RTTI)
-    target_compile_options(gc-dsptrace PRIVATE -fno-rtti)
-  endif()
+  target_compile_options(gc-dsptrace PRIVATE ${rtti_option})
   install(TARGETS gc-dsptrace)
 endif()
 if(BUILD_TESTING AND has_interpreter)
@@ -228,11 +230,16 @@ if(BUILD_TESTING AND has_interpreter)
   add_executable(RunSdk tests/RunSdk.cpp ${GC_DSPASSEMBLER_DIR}/tests/CDspMachine.cpp)
   target_include_directories(RunSdk PRIVATE ${GC_DSPASSEMBLER_DIR}/tests)
   target_link_libraries(RunSdk PRIVATE DolphinDsp)
+  # CMAKE_AR can be llvm-lib, which has other options.
+  find_program(GC_AUDIATOR_AR NAMES llvm-ar ar HINTS ${LLVM_TOOLS_BINARY_DIR})
+  if(NOT GC_AUDIATOR_AR)
+    set(GC_AUDIATOR_AR "")
+  endif()
   foreach(source Sdk.cpp SdkC.c)
     get_filename_component(name ${source} NAME_WE)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tests/${name})
     add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} -DCOMPILER=$<TARGET_FILE:gc-audiator>
-      -DRUNNER=$<TARGET_FILE:RunSdk> -DLIBRARY=${library} -DAR=${CMAKE_AR}
+      -DRUNNER=$<TARGET_FILE:RunSdk> -DLIBRARY=${library} -DAR=${GC_AUDIATOR_AR}
       -DOBJECTS=${CMAKE_CURRENT_BINARY_DIR}/sdk
       -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/${source}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/Sdk.cmake

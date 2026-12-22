@@ -3,6 +3,8 @@
 execute_process(COMMAND ${ASSEMBLER} ${EXPECTED} -o Expected.bin COMMAND_ERROR_IS_FATAL ANY)
 file(READ Expected.bin expected HEX)
 string(LENGTH "${expected}" length)
+# The spelling of the path must not change the program.
+string(REGEX REPLACE "/([^/]*)$" "//\\1" SOURCE "${SOURCE}")
 foreach(level 1 2 3 s z)
   execute_process(COMMAND ${COMPILER} cc -O${level} ${SOURCE} -o Tables.bin
     COMMAND_ERROR_IS_FATAL ANY)
