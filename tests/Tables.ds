@@ -1,0 +1,51 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+;
+; What Tables.c has to become.
+
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  nop
+  jmp OnMail
+
+  lri $CR, #0x00ff
+  set16
+
+Loop:
+  lri $AR3, #kCommands
+  lr $IX3, @CMBL
+  addarn $AR3, $IX3
+  ilrr $AC0.M, @$AR3
+  mrr $AR3, $AC0.M
+  jmpr $AR3
+  halt
+
+Double:
+  asl $ACC1, #1
+  tst $ACC1
+  jz Loop
+  incm $AC1.M
+  jmp Loop
+
+kCommands:
+  cw Double
+  cw Stop
+  cw 0x8000
+
+Stop:
+  srs @DMBL, $AC1.M
+  halt
+
+OnMail:
+  si @DIRQ, #0x0001
+  rti

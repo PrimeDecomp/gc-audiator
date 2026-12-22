@@ -1,0 +1,102 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; What tools/ds2c.py has to recognize, beside the instructions that tests/instructions.py lists.
+  nop
+  nop
+  jmp        Interrupt
+  rti
+  nop
+  jmp        Interrupt
+  jmp        Interrupt
+  jmp        Interrupt
+  jmp        Interrupt
+  jmp        CpuMail
+
+Start:
+  sbset      #0x06
+  set16
+  lri        $CR, #0x00ff
+  call       Initialize
+
+Receive:
+  call       0x8078
+  lrs        $AC0.M, @CMBL
+  cmpi       $AC0.M, #0x0003
+  jge        Receive
+  lri        $AR3, #Commands
+  addarn     $AR3, $IX3
+  ilrr       $AC1.M, @$AR3
+  mrr        $AR3, $AC1.M
+  jmpr       $AR3
+
+; Only from the table.
+CommandAdd:
+  lr         $AC0.M, @0x0100
+  addis      $AC0.M, #-2
+  sr         @0x0100, $AC0.M
+  jz         Skip
+  jmp        Receive
+
+Skip:
+  cmpis      $AC0.M, #0x05
+  ifnz
+  inc        $ACC0
+  jnz        CommandLoop
+  jmp        Receive
+  halt
+
+CommandLoop:
+  bloopi     #0x08, OuterEnd
+  bloop      $AX0.L, InnerEnd
+  madd'ldax  $AX0.L, $AX0.H : $AX0, @$AR0
+InnerEnd:
+  nop
+  loopi      #0x04
+  srri       @$AR1, $AC0.M
+OuterEnd:
+  nop
+  jmp        Receive
+
+CommandNext:
+  lri        $AR0, #Loaded
+  jmp        0x80bc
+Loaded:
+  jz         0x8000
+  jmp        0x80b5
+  halt
+
+Commands:
+  cw         CommandAdd
+  cw         CommandLoop
+  cw         CommandNext
+
+Values:
+  cw         0x1234
+  cw         0xfedc
+
+Initialize:
+  lri        $AR0, #Values
+  ilrri      $AC0.M, @$AR0
+  asr        $ACC0, #-3
+  lsl        $ACC0, #0x04
+  call       Clear
+  jz         ClearRest
+  clr        $ACC1
+  ret
+
+; Nothing uses this.
+  clr        $ACC0
+  ret
+
+Clear:
+  clr'l      $ACC0 : $AC1.M, @$AR0
+; Runs on into the next one, which others use too.
+ClearRest:
+  clr        $ACC1
+  ret
+
+Interrupt:
+  rti
+
+CpuMail:
+  call       Clear
+  rti
