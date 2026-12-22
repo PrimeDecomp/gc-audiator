@@ -114,23 +114,28 @@ jobs:
           cmake -E tar xf llvm.tar
           rm llvm.tar
           mv "$LLVM_PACKAGE" llvm
-          # It names a library of the Visual Studio that it was built with.
           vs=$("$(cygpath -u 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe')" -latest -property installationPath)
-          sed -i "s|[^;\"]*/DIA SDK/|$(cygpath -m "$vs")/DIA SDK/|g" llvm/lib/cmake/llvm/LLVMExports.cmake
           echo "VS=$vs" >> $GITHUB_ENV
+      # LLVM's package needs them but doesn't contain them.
+      - name: Install LLVM's dependencies
+        run: |
+          "$(cygpath -u "$VCPKG_INSTALLATION_ROOT")/vcpkg" install --triplet x64-windows-static zlib zstd "libxml2[core]"
+          echo "DEPENDENCIES=$(cygpath -m "$VCPKG_INSTALLATION_ROOT")/installed/x64-windows-static" >> $GITHUB_ENV
       - name: Set up Visual Studio
         shell: cmd
         run: |
           call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
           echo INCLUDE=%INCLUDE%>> "%GITHUB_ENV%"
           echo LIB=%LIB%>> "%GITHUB_ENV%"
+          echo VSINSTALLDIR=%VSINSTALLDIR%>> "%GITHUB_ENV%"
           echo %WindowsSdkVerBinPath%x64>> "%GITHUB_PATH%"
       # With the static C++ library, which the package uses.
       - name: Configure
         run: |
           cmake -S gc-audiator -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER="$PWD/llvm/bin/clang-cl.exe" -DCMAKE_CXX_COMPILER="$PWD/llvm/bin/clang-cl.exe" \
-            -DCMAKE_PREFIX_PATH="$PWD/llvm" -DGC_AUDIATOR_STATIC_LLVM=ON \
+            -DCMAKE_PREFIX_PATH="$PWD/llvm;$DEPENDENCIES" -DCMAKE_FIND_PACKAGE_PREFER_CONFIG=ON \
+            -DGC_AUDIATOR_STATIC_LLVM=ON \
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
       - name: Build
         run: cmake --build build
