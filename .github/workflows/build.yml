@@ -1,0 +1,96 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  LLVM: 23
+  CC: gcc-14
+  CXX: g++-14
+  PACKAGE: gc-audiator-linux-x86_64
+
+jobs:
+  build:
+    name: Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: gc-audiator
+      # For its interpreter, which the tests run programs in.
+      - uses: actions/checkout@v7
+        with:
+          repository: PrimeDecomp/gc-dspassembler
+          path: gc-dspassembler
+      - name: Install LLVM
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y ninja-build llvm-$LLVM-dev libclang-$LLVM-dev libpolly-$LLVM-dev clang-$LLVM libzstd-dev zlib1g-dev libcurl4-openssl-dev libedit-dev libxml2-dev
+      # With LLVM in it, so that the package runs without.
+      - name: Configure
+        run: |
+          cmake -S gc-audiator -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH=/usr/lib/llvm-$LLVM -DGC_AUDIATOR_STATIC_LLVM=ON \
+            "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--gc-sections"
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
+      - name: Compare random programs
+        run: python3 gc-audiator/tests/fuzz.py build 50 $GITHUB_RUN_NUMBER
+      - name: Package
+        run: |
+          cmake --install build --strip --prefix $PACKAGE
+          cp gc-audiator/LICENSE gc-audiator/README.md $PACKAGE
+          tar czf $PACKAGE.tar.gz $PACKAGE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x86_64
+          path: ${{ env.PACKAGE }}.tar.gz
+          if-no-files-found: error
+
+  # The package has to work on a system without LLVM.
+  package:
+    name: Package
+    needs: build
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64
+      - name: Compile with the package
+        run: |
+          tar xzf $PACKAGE.tar.gz
+          $PACKAGE/bin/gc-dspcc tests/SdkC.c -o SdkC.bin
+          $PACKAGE/bin/gc-dspcc tests/Sdk.cpp -o Sdk.bin
+
+  # A tag such as v0.1.0 makes a release, which has to be the version that the programs say.
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        run: grep -q "VERSION ${GITHUB_REF_NAME#v} " CMakeLists.txt
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --generate-notes
