@@ -17,6 +17,8 @@ struct SFrontendOptions {
   std::vector< std::string > mIncludePaths;
   std::vector< std::string > mDefines;
   std::string mOptimization = "2"; // as in -O2
+  // With Clang's own headers, such as stdint.h. Empty for those of the LLVM this was built with.
+  std::string mClangDirectory;
 };
 
 // Returns null if the source has errors, which Clang prints to stderr.

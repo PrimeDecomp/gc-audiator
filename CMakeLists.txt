@@ -17,6 +17,7 @@ if(NOT LLVM_VERSION_MAJOR EQUAL 23)
   message(FATAL_ERROR "LLVM 23 is needed, but ${LLVM_DIR} has ${LLVM_VERSION}")
 endif()
 find_package(Clang REQUIRED CONFIG)
+option(GC_AUDIATOR_STATIC_LLVM "Link LLVM statically and install what is needed to run without it" OFF)
 
 # The library: Clang set up for the DSP.
 add_library(DspCompiler STATIC
@@ -35,7 +36,24 @@ target_include_directories(DspCompiler PUBLIC include)
 target_include_directories(DspCompiler SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS})
 target_compile_definitions(DspCompiler PRIVATE
   CLANG_RESOURCE_DIR="${LLVM_LIBRARY_DIR}/clang/${LLVM_VERSION_MAJOR}")
-target_link_libraries(DspCompiler PUBLIC clang-cpp LLVM)
+if(GC_AUDIATOR_STATIC_LLVM)
+  # Clang's static libraries may still want the shared LLVM.
+  foreach(target ${CLANG_EXPORTED_TARGETS})
+    if(TARGET ${target})
+      get_target_property(libraries ${target} INTERFACE_LINK_LIBRARIES)
+    endif()
+    if(TARGET ${target} AND libraries)
+      list(REMOVE_ITEM libraries LLVM "\$<LINK_ONLY:LLVM>")
+      set_target_properties(${target} PROPERTIES INTERFACE_LINK_LIBRARIES "${libraries}")
+    endif()
+  endforeach()
+  llvm_map_components_to_libnames(llvm_libraries abi core coverage demangle frontenddriver
+    frontendhlsl frontendopenmp irreader lto object option passes support targetparser
+    transformutils windowsdriver)
+  target_link_libraries(DspCompiler PUBLIC clangCodeGen clangFrontend ${llvm_libraries})
+else()
+  target_link_libraries(DspCompiler PUBLIC clang-cpp LLVM)
+endif()
 
 # One program holds every tool and picks one by its own file name.
 add_executable(gc-audiator
@@ -70,9 +88,23 @@ foreach(tool gc-dspcc gc-dspld gc-dspar gc-dspranlib gc-dspobjcopy gc-dspir)
     WORKING_DIRECTORY $<TARGET_FILE_DIR:gc-audiator>
     VERBATIM
   )
-  install(PROGRAMS $<TARGET_FILE_DIR:gc-audiator>/${tool}${suffix}
-    DESTINATION ${CMAKE_INSTALL_BINDIR})
+  if(UNIX)
+    install(CODE "file(CREATE_LINK gc-audiator
+      \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/${tool}\" SYMBOLIC)")
+  else()
+    install(PROGRAMS $<TARGET_FILE_DIR:gc-audiator>/${tool}${suffix}
+      DESTINATION ${CMAKE_INSTALL_BINDIR})
+  endif()
 endforeach()
+if(GC_AUDIATOR_STATIC_LLVM)
+  # Those for any target. The others are for the instructions of processors.
+  set(clang_headers ${LLVM_LIBRARY_DIR}/clang/${LLVM_VERSION_MAJOR}/include)
+  file(GLOB clang_headers ${clang_headers}/std*.h ${clang_headers}/__std*.h
+    ${clang_headers}/float.h ${clang_headers}/__float*.h ${clang_headers}/inttypes.h
+    ${clang_headers}/iso646.h ${clang_headers}/limits.h ${clang_headers}/tgmath.h)
+  install(FILES ${clang_headers} DESTINATION ${CMAKE_INSTALL_DATADIR}/gc-audiator/clang/include)
+  install(FILES LICENSE-LLVM DESTINATION ${CMAKE_INSTALL_DATADIR}/gc-audiator)
+endif()
 
 # The SDK's library, which programs are linked with. Libraries only give programs what they use.
 file(GLOB_RECURSE headers CONFIGURE_DEPENDS sdk/include/*.h sdk/include/*.hpp)

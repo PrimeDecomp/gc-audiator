@@ -53,6 +53,8 @@ std::unique_ptr< llvm::Module >
 CompileToIr(const std::string& path, const SFrontendOptions& options, llvm::LLVMContext& context) {
   RegisterAttributes();
   SetOptimizerOptions();
+  const std::string clang =
+      options.mClangDirectory.empty() ? CLANG_RESOURCE_DIR : options.mClangDirectory;
   std::vector< std::string > arguments{
       "-triple",
       kStockTarget,
@@ -62,9 +64,9 @@ CompileToIr(const std::string& path, const SFrontendOptions& options, llvm::LLVM
       "-debug-info-kind=line-tables-only", // for the order of functions, and for errors
       "-fno-unroll-loops",                 // only 4096 instruction words fit
       "-resource-dir",
-      CLANG_RESOURCE_DIR,
+      clang,
       "-internal-isystem",
-      CLANG_RESOURCE_DIR "/include",
+      clang + "/include",
       "-main-file-name", // tells functions of the source from those of headers
       llvm::sys::path::filename(path).str(),
       "-O" + options.mOptimization};

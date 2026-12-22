@@ -37,6 +37,7 @@ std::unique_ptr< llvm::Module > CompileSource(const std::string& path, llvm::LLV
   };
 
   options.mIncludePaths.push_back(FindSdkHeaders());
+  options.mClangDirectory = FindClangDirectory();
   return CompileToIr(path, options, context);
 }
 

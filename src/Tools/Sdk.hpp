@@ -11,5 +11,7 @@ namespace dsp::tools {
 
 std::string FindSdkHeaders();
 std::string FindSdkLibrary();
+// Empty if this was installed without them.
+std::string FindClangDirectory();
 
 } // namespace dsp::tools

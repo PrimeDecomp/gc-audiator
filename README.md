@@ -16,7 +16,12 @@ cmake --build build
 ctest --test-dir build
 ```
 
-Tests that run programs need the source of gc-dspassembler beside this folder, or in
+With `-DGC_AUDIATOR_STATIC_LLVM=ON` LLVM becomes part of the programs, which then run without it. The
+[releases](https://github.com/PrimeDecomp/gc-audiator/releases) are built like that, for Linux on
+x86-64.
+
+Tests that run programs need the source of
+[gc-dspassembler](https://github.com/PrimeDecomp/gc-dspassembler) beside this folder, or in
 `GC_DSPASSEMBLER_DIR`, for Dolphin's DSP interpreter. `tests/fuzz.py build` compares random programs.
 
 ## Using

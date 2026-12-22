@@ -28,4 +28,9 @@ std::string FindSdkLibrary() {
   return llvm::sys::fs::exists(installed) ? installed : FromProgram("libdsp.a");
 }
 
+std::string FindClangDirectory() {
+  const std::string installed = FromProgram("../share/gc-audiator/clang");
+  return llvm::sys::fs::is_directory(installed) ? installed : "";
+}
+
 } // namespace dsp::tools
