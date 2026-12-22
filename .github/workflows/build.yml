@@ -109,7 +109,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download $LLVM_TAG -R llvm/llvm-project -p "$LLVM_PACKAGE.tar.zst" -O llvm.tar.zst
-          cmake -E tar xf llvm.tar.zst
+          # CMake refuses the large window that the package is compressed with.
+          zstd -d --long=31 --rm llvm.tar.zst
+          cmake -E tar xf llvm.tar
+          rm llvm.tar
           mv "$LLVM_PACKAGE" llvm
           # It names a library of the Visual Studio that it was built with.
           vs=$("$(cygpath -u 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe')" -latest -property installationPath)
