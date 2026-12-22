@@ -5,6 +5,7 @@
 fuzz.py BUILD_FOLDER [ROUNDS] [SEED]
 """
 import concurrent.futures
+import os
 import pathlib
 import random
 import subprocess
@@ -13,6 +14,7 @@ import tempfile
 
 TYPES = ["int16_t", "uint16_t", "int32_t", "uint32_t"]
 TESTS = pathlib.Path(__file__).resolve().parent
+COMPILER = os.environ.get("CXX", "c++")
 
 
 class Program:
@@ -111,7 +113,7 @@ def check(build, folder, seed):
     source = folder / f"{seed}.cpp"
     source.write_text(Program(seed).source())
     native = folder / f"{seed}.native"
-    subprocess.run(["c++", "-w", "-O0", f"-I{TESTS}", source, "-o", native], check=True)
+    subprocess.run([COMPILER, "-w", "-O0", f"-I{TESTS}", source, "-o", native], check=True)
     expected = subprocess.run([native], check=True, capture_output=True, text=True).stdout
     outcomes = []
     for level in "0123sz":
