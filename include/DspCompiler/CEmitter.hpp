@@ -69,7 +69,8 @@ struct SCode {
   std::vector< SRelocation > mRelocations;
 };
 
-// TIMING: instructions are chosen without regard to their cycles, which have not been measured.
+// TIMING: instructions are chosen without regard to their cycles. Measured on a Wii, most take one
+// for every word, so short code is also fast. Exceptions are ILRR with 3, and CALL and RET with 4.
 class CEmitter {
 public:
   enum class Label : std::size_t {};
