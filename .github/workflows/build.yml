@@ -149,7 +149,7 @@ jobs:
   # The package has to work on a system without LLVM.
   package:
     name: Package
-    needs: build
+    needs: [build, linux, macos, windows]
     runs-on: ubuntu-24.04
     container: ubuntu:24.04
     steps:
@@ -163,7 +163,8 @@ jobs:
           $PACKAGE/bin/gc-dspcc tests/SdkC.c -o SdkC.bin
           $PACKAGE/bin/gc-dspcc tests/Sdk.cpp -o Sdk.bin
 
-  # A tag such as v0.1.0 makes a release, which has to be the version that the programs say.
+  # A tag such as v0.1.0 makes a release, which has to be the version that the programs say. Only after
+  # every other job has passed.
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
