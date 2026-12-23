@@ -149,7 +149,7 @@ jobs:
   # The package has to work on a system without LLVM.
   package:
     name: Package
-    needs: [build, linux, macos, windows]
+    needs: [build, macos, windows]
     runs-on: ubuntu-24.04
     container: ubuntu:24.04
     steps:
